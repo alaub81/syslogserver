@@ -129,11 +129,11 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ matrix.sha }}
             org.opencontainers.image.version=${{ matrix.ref }}
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514  # v0.2.6
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567  # v0.3.1
         if: always() && steps.paths.outcome == 'success'
         with:
           # renovate: datasource=github-releases depName=aquasecurity/trivy
-          version: v0.70.0
+          version: v0.76.2
       - name: Smoke-test and scan both exact image IDs
         if: always() && steps.paths.outcome == 'success'
         run: python3 .automation/tools/release_image.py scan
