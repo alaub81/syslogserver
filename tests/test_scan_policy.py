@@ -138,8 +138,7 @@ class ScanPolicyTests(unittest.TestCase):
         dockerfile.write_text("FROM fixture:base\n")
         docker = commands / "docker"
         docker.write_text(
-            '#!/bin/sh\n'
-            'if [ "$1" = image ]; then printf "%s\\n" "$SCAN_BASE_LAYERS"; fi\n'
+            '#!/bin/sh\nif [ "$1" = image ]; then printf "%s\\n" "$SCAN_BASE_LAYERS"; fi\n'
         )
         docker.chmod(0o755)
         cases = [(*case, None, []) for case in cases] + [
