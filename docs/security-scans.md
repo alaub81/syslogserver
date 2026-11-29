@@ -2,10 +2,9 @@
 
 ## Current gate
 
-CI and releases reject fixable HIGH/CRITICAL vulnerabilities. Raw Trivy JSON
+CI and releases reject fixable HIGH/CRITICAL vulnerabilities subject to the rules below. Raw Trivy JSON
 and SARIF reports include all severities and unfixed findings and are retained
-for seven days. SARIF uploads run even when the gate fails. The approved exceptions below
-are active only for the reviewed gosu/Go version.
+for seven days. SARIF uploads run even when the gate fails.
 
 The GitHub [database scan](https://github.com/alaub81/syslogserver/actions/runs/43392398979/job/131775373930)
 failed on 2026-11-13 with 25 HIGH and one CRITICAL finding in the official
@@ -41,7 +40,20 @@ Official amd64 gosu SHA-256:
 Raw reports, the extracted binaries and govulncheck JSON are local audit
 artifacts under `.local/audit/repository-review/` and are excluded from Git.
 
-## Approved exceptions
+## Inherited HIGH findings
+
+The shared scanner accepts a Dockerfile per application image. It resolves the
+literal first `FROM` for the scan platform and verifies the base filesystem
+layer IDs as a prefix of the scanned image. It warns for HIGH findings mapped to
+those layers and excludes them from the gate input. JSON and SARIF retain them.
+
+The regular gate applies when the base reference is unresolved, its layers
+cannot be verified, or a finding lacks a matching layer ID. A base tag that has
+moved since an image was built may therefore require a rebuild to verify
+inheritance. CRITICAL findings follow the regular gate regardless of their layer.
+The separately deployed database image is scanned with the regular gate.
+
+## Approved gosu exceptions
 
 The repository owner explicitly approved these exceptions on 2026-11-13.
 [.trivyignore.yaml](../.trivyignore.yaml) excludes only the following 26 reviewed
@@ -55,7 +67,7 @@ CVEs, with all these restrictions:
   report for the gate. Full SARIF reports keep these findings visible.
 
 New CVEs, other Go versions, other packages and other binary paths still
-fail the HIGH/CRITICAL gate. MEDIUM findings continue to be reported.
+are evaluated by the regular gate. MEDIUM findings continue to be reported.
 
 | CVE | Severity | Affected interface |
 | --- | --- | --- |

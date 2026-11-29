@@ -51,9 +51,9 @@ jobs:
         run: |
           database=$(docker compose --env-file .env.example config --format json | jq -er '.services.database.image')
           ./tests/scan-images.sh "$RUNNER_TEMP/trivy" \
-            "syslogng=ghcr.io/${OWNER,,}/syslogng:latest" \
-            "loganalyzer=ghcr.io/${OWNER,,}/loganalyzer:latest" \
-            "dbcleanup=ghcr.io/${OWNER,,}/dbcleanup:latest" "database=$database"
+            "syslogng=ghcr.io/${OWNER,,}/syslogng:latest|resources/syslogng/Dockerfile" \
+            "loganalyzer=ghcr.io/${OWNER,,}/loganalyzer:latest|resources/loganalyzer/Dockerfile" \
+            "dbcleanup=ghcr.io/${OWNER,,}/dbcleanup:latest|resources/dbcleanup/Dockerfile" "database=$database"
       - name: Keep complete reports even after failure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7

@@ -5,6 +5,10 @@ on:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: 'Existing stable tag to retry, including initial release notes'
+        required: false
+        type: string
       num_tags:
         description: 'Number of recent stable tags to refresh (1-20; exact-commit CI required)'
         required: false
@@ -46,7 +50,7 @@ jobs:
       - name: Verify exact-commit CI and plan builds or reuse
         id: plan
         env:
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
           REBUILD_COUNT: ${{ inputs.num_tags || 1 }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
@@ -156,7 +160,7 @@ jobs:
   notes:
     name: Publish release notes
     needs: [plan, release]
-    if: github.event_name == 'push' && needs.release.result == 'success'
+    if: needs.release.result == 'success' && (github.event_name == 'push' || inputs.release_tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -164,12 +168,12 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
       RELEASE_MATRIX: ${{ needs.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7

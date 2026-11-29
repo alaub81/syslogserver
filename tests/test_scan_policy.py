@@ -132,13 +132,37 @@ class ScanPolicyTests(unittest.TestCase):
             ("LOW", "fixed", "1.24.13", "CVE-2099-99999", 0),
             ("CRITICAL", "fixed", "1.24.13", "CVE-2025-68121", 0),
         ]
-        for index, (severity, status, fixed, cve, expected) in enumerate(cases):
+        base_layer = "sha256:" + "1" * 64
+        application_layer = "sha256:" + "2" * 64
+        dockerfile = self.directory / "Dockerfile"
+        dockerfile.write_text("FROM fixture:base\n")
+        docker = commands / "docker"
+        docker.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = image ]; then printf "%s\\n" "$SCAN_BASE_LAYERS"; fi\n'
+        )
+        docker.chmod(0o755)
+        cases = [(*case, None, []) for case in cases] + [
+            (severity, "fixed", "1.24.13", "CVE-2099-99999", expected, layer, prefix)
+            for severity, layer, prefix, expected in [
+                ("HIGH", base_layer, [base_layer], 0),
+                ("HIGH", application_layer, [base_layer], 1),
+                ("HIGH", base_layer, [application_layer], 1),
+                ("CRITICAL", base_layer, [base_layer], 1),
+            ]
+        ]
+        for index, (severity, status, fixed, cve, expected, layer, prefix) in enumerate(cases):
             with self.subTest(severity=severity, status=status, cve=cve):
                 fixture = copy.deepcopy(self.fixture)
                 vulnerability = fixture["Results"][0]["Vulnerabilities"][0]
                 vulnerability.update(
                     Severity=severity, Status=status, FixedVersion=fixed, VulnerabilityID=cve
                 )
+                target = "fixture=unused:test"
+                if layer:
+                    fixture["Metadata"] = {"DiffIDs": [base_layer, application_layer]}
+                    vulnerability["Layer"] = {"DiffID": layer}
+                    target += f"|{dockerfile}"
                 source = self.directory / "scan.json"
                 source.write_text(json.dumps(fixture))
                 reports = self.directory / f"reports-{index}"
@@ -146,15 +170,18 @@ class ScanPolicyTests(unittest.TestCase):
                     os.environ,
                     PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
                     SCAN_FIXTURE=str(source),
+                    SCAN_BASE_LAYERS=json.dumps(prefix),
                 )
                 result = subprocess.run(
-                    ["bash", "tests/scan-images.sh", str(reports), "fixture=unused:test"],
+                    ["bash", "tests/scan-images.sh", str(reports), target],
                     cwd=ROOT,
                     env=env,
                     capture_output=True,
                     text=True,
                 )
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                if layer and expected == 0:
+                    self.assertIn("Warning: inherited HIGH", result.stderr)
                 raw = json.loads((reports / "fixture.json").read_text())
                 self.assertEqual(len(raw["Results"][0]["Vulnerabilities"]), 1)
                 sarif = json.loads((reports / "fixture.sarif").read_text())

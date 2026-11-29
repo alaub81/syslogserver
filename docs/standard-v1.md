@@ -23,6 +23,11 @@ The release planner requires successful exact-commit default-branch push CI. It
 builds changed images and reuses immutable digests for unchanged images. Every
 published architecture is smoke-tested and freshly scanned. The HIGH/CRITICAL
 fixable gate and approved, expiring exceptions are separate from full reports.
+HIGH findings on verified base-image layers produce warnings and stay in raw
+JSON and SARIF. Verify inheritance by matching the selected platform's base
+filesystem layers to the scanned image's layer prefix and the finding's layer ID.
+If the base cannot be verified, apply the regular fixable HIGH/CRITICAL gate.
+CRITICAL findings and HIGH findings from application layers follow that gate.
 Publication checks config IDs and manifest digests, with no build after the scan.
 Scheduled/manual rebuilds refresh OS packages independently of base digest changes.
 A historical source layout is supported; a historical tag without qualifying CI

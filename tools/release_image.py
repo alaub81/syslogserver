@@ -54,11 +54,12 @@ def prepare(entry, source):
             identity(local_tag(entry, arch), arch)
 
 
-def scan(entry, reports, execute=run):
+def scan(entry, reports, execute=run, source=None):
     reports = Path(reports).resolve()
     reports.mkdir(parents=True, exist_ok=True)
     receipt = reports / "checked-images.json"
     receipt.unlink(missing_ok=True)
+    dockerfile = Path(build_paths(source, entry["image"])[1]).resolve() if source else None
     checked = {}
     failures = []
     probes = {
@@ -85,11 +86,14 @@ def scan(entry, reports, execute=run):
                 image_id,
                 *arguments,
             )
+            target = f"{entry['image']}-{arch}={image_id}"
+            if dockerfile:
+                target += f"|{dockerfile}"
             execute(
                 "bash",
                 str(ROOT / "tests/scan-images.sh"),
                 str(reports),
-                f"{entry['image']}-{arch}={image_id}",
+                target,
                 cwd=ROOT,
                 env=dict(
                     os.environ,
@@ -166,7 +170,7 @@ def main():
     if args.operation == "prepare":
         prepare(entry, args.source)
     elif args.operation == "scan":
-        scan(entry, args.reports)
+        scan(entry, args.reports, source=args.source)
     else:
         publish(entry, args.reports)
 
