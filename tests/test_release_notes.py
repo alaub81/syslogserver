@@ -89,10 +89,13 @@ class ReleaseNotesTests(unittest.TestCase):
         duplicate = self.receipts / "duplicate"
         duplicate.mkdir()
         (duplicate / receipt.name).write_text(original)
+        published = receipt.parent / "published.json"
+        duplicate_published = duplicate / published.name
+        duplicate_published.write_bytes(published.read_bytes())
         with self.assertRaises(ValueError):
             self.images()
         (duplicate / receipt.name).unlink()
-        published = receipt.parent / "published.json"
+        duplicate_published.unlink()
         data = json.loads(published.read_text())
         data["manifests"][1]["platform"]["architecture"] = "amd64"
         published.write_text(json.dumps(data))
