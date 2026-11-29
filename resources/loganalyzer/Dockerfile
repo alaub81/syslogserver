@@ -1,4 +1,4 @@
-FROM php:8.5-apache AS os-packages
+FROM php:8.6-apache AS os-packages
 
 ENV DEBIAN_FRONTEND=noninteractive
 
