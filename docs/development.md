@@ -94,11 +94,18 @@ on the first failure. Per-image/per-architecture caches remain isolated.
 ## Releases and scheduled refreshes
 
 Every selected release commit must have a completed, successful push CI run on
-the default branch. A missing, failed, running or unverifiable run blocks planning
-before any image build. The latest attempt counts; no runner polls waiting for CI.
-Push the commit, wait for CI, then push a stable tag. The same exact-commit check
-applies to manual and scheduled refreshes; historical tags without qualifying CI
-are deliberately blocked rather than silently bypassing validation.
+the default branch. Before any release image build or reuse, the planner waits
+for CI that is not registered yet, queued or running. It polls every 30 seconds
+with a shared 45-minute wait budget (`CI_WAIT_MINUTES`) across selected tags;
+the planning job has a 55-minute timeout to leave room for setup and planning.
+The newest run/attempt counts. Completed failure, cancellation, timeout or any
+other non-success conclusion stops planning immediately; API errors and an
+exhausted wait budget also block it. A green PR run or another commit never
+substitutes for the exact default-branch push CI.
+
+A stable tag may therefore be pushed while its commit's CI is still running.
+The same wait and exact-commit check applies to manual and scheduled refreshes;
+historical tags without qualifying CI remain blocked when the budget expires.
 
 For a tag release, the planner compares image inputs with the preceding stable
 tag. Unchanged images are loaded from an immutable registry digest; a missing

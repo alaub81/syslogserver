@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 
@@ -17,7 +18,8 @@ def command(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def require_ci(runs, sha, branch="main"):
+def latest_ci(runs, sha, branch="main"):
+    """Select only the newest trusted default-branch push CI for this commit."""
     eligible = [
         run
         for run in runs
@@ -26,10 +28,38 @@ def require_ci(runs, sha, branch="main"):
         and run.get("head_branch") == branch
     ]
     if not eligible:
-        raise ValueError(f"No trusted main-branch CI run for {sha}; push and finish CI first")
-    latest = max(eligible, key=lambda run: (run.get("run_number", 0), run.get("run_attempt", 0)))
+        return None
+    return max(eligible, key=lambda run: (run.get("run_number", 0), run.get("run_attempt", 0)))
+
+
+def require_ci(runs, sha, branch="main"):
+    latest = latest_ci(runs, sha, branch)
+    if latest is None:
+        raise ValueError(f"No trusted {branch}-branch CI run for {sha}; push and finish CI first")
     if latest.get("status") != "completed" or latest.get("conclusion") != "success":
         raise ValueError(f"CI did not succeed for {sha}: {latest.get('html_url', '')}")
+
+
+def wait_for_ci(
+    fetch, sha, branch="main", timeout=2700, interval=30, sleep=time.sleep, clock=time.monotonic
+):
+    """Wait for exact-commit CI; terminal failures and API errors stay fatal."""
+    if timeout < 0 or interval <= 0:
+        raise ValueError("CI wait timeout must be nonnegative and interval must be positive")
+    deadline = clock() + timeout
+    while True:
+        runs = fetch()
+        latest = latest_ci(runs, sha, branch)
+        if latest is not None and latest.get("status") == "completed":
+            require_ci(runs, sha, branch)
+            return
+        remaining = deadline - clock()
+        if remaining <= 0:
+            link = latest.get("html_url", "") if latest else "no trusted run registered"
+            raise ValueError(f"Timed out waiting for CI of {sha}: {link}")
+        state = latest.get("status") if latest else "not registered yet"
+        print(f"Waiting for CI of {sha} ({state}) ...", flush=True)
+        sleep(min(interval, remaining))
 
 
 def fetch_ci(repository, sha):
@@ -117,13 +147,15 @@ def main():
         key=lambda tag: tuple(map(int, tag[1:].split("."))),
     )
     entries = []
+    ci_deadline = time.monotonic() + int(os.environ.get("CI_WAIT_MINUTES") or "45") * 60
     for release in selected:
         ref = release["ref"]
         sha = command("git", "rev-parse", f"{ref}^{{commit}}")
-        require_ci(
-            fetch_ci(os.environ["GITHUB_REPOSITORY"], sha),
+        wait_for_ci(
+            lambda sha=sha: fetch_ci(os.environ["GITHUB_REPOSITORY"], sha),
             sha,
             os.environ.get("DEFAULT_BRANCH", "main"),
+            timeout=max(0, ci_deadline - time.monotonic()),
         )
         index = stable.index(ref)
         previous = stable[index - 1] if index else None

@@ -19,7 +19,12 @@ are required rather than substituting possibly older published images. This is a
 project-specific dependency decision, not an exception to testing changed inputs.
 Pure documentation changes skip application builds and offline behavior tests.
 
-The release planner requires successful exact-commit default-branch push CI. It
+The release planner requires successful exact-commit default-branch push CI.
+Before release image builds or reuse, it polls missing/queued/running CI every
+30 seconds, sharing a 45-minute wait budget across selected tags. The planning
+job allows 55 minutes including setup. The newest run/attempt counts; completed
+non-success, API errors and timeout block the release. PR CI never substitutes
+for the main-branch merge commit's CI. It
 builds changed images and reuses immutable digests for unchanged images. Every
 published architecture is smoke-tested and freshly scanned. Only fixable CRITICAL
 findings block CI and publication, subject to approved, expiring exceptions.
