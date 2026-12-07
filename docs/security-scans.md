@@ -2,7 +2,8 @@
 
 ## Current gate
 
-CI and releases reject fixable HIGH/CRITICAL vulnerabilities subject to the rules below. Raw Trivy JSON
+CI, releases and scheduled security checks reject only fixable CRITICAL vulnerabilities,
+subject to the approved exceptions below. HIGH findings are advisory and appear in the job log. Raw Trivy JSON
 and SARIF reports include all severities and unfixed findings and are retained
 for seven days. SARIF uploads run even when the gate fails.
 
@@ -40,18 +41,18 @@ Official amd64 gosu SHA-256:
 Raw reports, the extracted binaries and govulncheck JSON are local audit
 artifacts under `.local/audit/repository-review/` and are excluded from Git.
 
-## Inherited HIGH findings
+## Advisory HIGH findings
 
-The shared scanner accepts a Dockerfile per application image. It resolves the
-literal first `FROM` for the scan platform and verifies the base filesystem
-layer IDs as a prefix of the scanned image. It warns for HIGH findings mapped to
-those layers and excludes them from the gate input. JSON and SARIF retain them.
+HIGH findings never block the vulnerability gate, regardless of fix availability
+or image layer. This applies to every application image and the separately
+scanned database image. A separate Trivy conversion prints all HIGH findings
+with exit code 0; full JSON and SARIF retain every severity and unfixed finding.
+No base-image layer matching is required.
 
-The regular gate applies when the base reference is unresolved, its layers
-cannot be verified, or a finding lacks a matching layer ID. A base tag that has
-moved since an image was built may therefore require a rebuild to verify
-inheritance. CRITICAL findings follow the regular gate regardless of their layer.
-The separately deployed database image is scanned with the regular gate.
+Only fixable CRITICAL findings reach the blocking gate after approved exceptions.
+A finding is fixable when its status is `fixed`, or when status is absent and a
+nonempty fixed version is provided. Unfixed CRITICAL findings remain visible in
+full reports. Scan and report-conversion errors still fail CI and publication.
 
 ## Approved gosu exceptions
 
@@ -66,8 +67,9 @@ CVEs, with all these restrictions:
 - Keep the full raw JSON report; apply exceptions only when converting the
   report for the gate. Full SARIF reports keep these findings visible.
 
-New CVEs, other Go versions, other packages and other binary paths still
-are evaluated by the regular gate. MEDIUM findings continue to be reported.
+CRITICAL findings for new CVEs, other Go versions, other packages and other
+binary paths still follow the regular fixable gate. HIGH and MEDIUM findings
+continue to be reported without blocking.
 
 | CVE | Severity | Affected interface |
 | --- | --- | --- |
@@ -98,12 +100,14 @@ are evaluated by the regular gate. MEDIUM findings continue to be reported.
 | `CVE-2026-78669` | HIGH | net/http |
 | `CVE-2026-97031` | HIGH | crypto/tls |
 
-Seven automated tests run Trivy conversion against synthetic findings. They prove
-that all reviewed CVEs are excluded only in scope, while another binary path,
-another Go version, another package, a new CVE and an expired exception all
-fail the gate. The full scan pipeline also verifies fixed HIGH/CRITICAL failures,
-unfixed and LOW findings, and approved exceptions while keeping every finding
-in SARIF. These tests require no database download.
+Automated tests run the real Trivy converter against synthetic findings. They
+prove that reviewed exceptions stay in scope and that CRITICAL findings for
+another binary path, Go version, package, new CVE or expired exception still
+block the gate. The full pipeline verifies advisory HIGH findings in the log,
+fixable CRITICAL failures, unfixed findings and approved exceptions while
+preserving every finding in JSON and SARIF. Layer fixtures cover both base and
+application findings, and technical scan/conversion errors must still fail.
+These tests require no vulnerability database download.
 
 ## Reproducing the binary analysis
 

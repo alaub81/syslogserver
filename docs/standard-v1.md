@@ -21,13 +21,12 @@ Pure documentation changes skip application builds and offline behavior tests.
 
 The release planner requires successful exact-commit default-branch push CI. It
 builds changed images and reuses immutable digests for unchanged images. Every
-published architecture is smoke-tested and freshly scanned. The HIGH/CRITICAL
-fixable gate and approved, expiring exceptions are separate from full reports.
-HIGH findings on verified base-image layers produce warnings and stay in raw
-JSON and SARIF. Verify inheritance by matching the selected platform's base
-filesystem layers to the scanned image's layer prefix and the finding's layer ID.
-If the base cannot be verified, apply the regular fixable HIGH/CRITICAL gate.
-CRITICAL findings and HIGH findings from application layers follow that gate.
+published architecture is smoke-tested and freshly scanned. Only fixable CRITICAL
+findings block CI and publication, subject to approved, expiring exceptions.
+HIGH findings are advisory regardless of their image layer or fix availability;
+they appear in the job log and remain in full JSON and SARIF reports. The same
+policy applies to application images and the separately deployed database image.
+Technical scan or report-conversion errors still fail the check.
 Publication checks config IDs and manifest digests, with no build after the scan.
 Scheduled/manual rebuilds refresh OS packages independently of base digest changes.
 A historical source layout is supported; a historical tag without qualifying CI
