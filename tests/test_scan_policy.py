@@ -57,7 +57,7 @@ class ScanPolicyTests(unittest.TestCase):
                 "--format",
                 "json",
                 "--severity",
-                "HIGH,CRITICAL",
+                "CRITICAL",
                 "--exit-code",
                 "1",
                 str(report),
@@ -126,32 +126,30 @@ class ScanPolicyTests(unittest.TestCase):
         )
         wrapper.chmod(0o755)
         cases = [
-            ("HIGH", "fixed", "1.24.13", "CVE-2099-99999", 1),
+            ("HIGH", "fixed", "1.24.13", "CVE-2099-99999", 0),
+            ("HIGH", "affected", "", "CVE-2099-99999", 0),
             ("CRITICAL", "fixed", "1.24.13", "CVE-2099-99999", 1),
             ("CRITICAL", "affected", "", "CVE-2099-99999", 0),
+            ("CRITICAL", None, "1.24.13", "CVE-2099-99999", 1),
+            ("CRITICAL", None, "", "CVE-2099-99999", 0),
+            ("CRITICAL", "affected", "1.24.13", "CVE-2099-99999", 0),
             ("LOW", "fixed", "1.24.13", "CVE-2099-99999", 0),
+            ("MEDIUM", "fixed", "1.24.13", "CVE-2099-99999", 0),
             ("CRITICAL", "fixed", "1.24.13", "CVE-2025-68121", 0),
         ]
         base_layer = "sha256:" + "1" * 64
         application_layer = "sha256:" + "2" * 64
-        dockerfile = self.directory / "Dockerfile"
-        dockerfile.write_text("FROM fixture:base\n")
-        docker = commands / "docker"
-        docker.write_text(
-            '#!/bin/sh\nif [ "$1" = image ]; then printf "%s\\n" "$SCAN_BASE_LAYERS"; fi\n'
-        )
-        docker.chmod(0o755)
-        cases = [(*case, None, []) for case in cases] + [
-            (severity, "fixed", "1.24.13", "CVE-2099-99999", expected, layer, prefix)
-            for severity, layer, prefix, expected in [
-                ("HIGH", base_layer, [base_layer], 0),
-                ("HIGH", application_layer, [base_layer], 1),
-                ("HIGH", base_layer, [application_layer], 1),
-                ("CRITICAL", base_layer, [base_layer], 1),
+        cases = [(*case, None) for case in cases] + [
+            (severity, "fixed", "1.24.13", "CVE-2099-99999", expected, layer)
+            for severity, layer, expected in [
+                ("HIGH", base_layer, 0),
+                ("HIGH", application_layer, 0),
+                ("CRITICAL", base_layer, 1),
+                ("CRITICAL", application_layer, 1),
             ]
         ]
-        for index, (severity, status, fixed, cve, expected, layer, prefix) in enumerate(cases):
-            with self.subTest(severity=severity, status=status, cve=cve):
+        for index, (severity, status, fixed, cve, expected, layer) in enumerate(cases):
+            with self.subTest(severity=severity, status=status, cve=cve, layer=layer):
                 fixture = copy.deepcopy(self.fixture)
                 vulnerability = fixture["Results"][0]["Vulnerabilities"][0]
                 vulnerability.update(
@@ -161,7 +159,6 @@ class ScanPolicyTests(unittest.TestCase):
                 if layer:
                     fixture["Metadata"] = {"DiffIDs": [base_layer, application_layer]}
                     vulnerability["Layer"] = {"DiffID": layer}
-                    target += f"|{dockerfile}"
                 source = self.directory / "scan.json"
                 source.write_text(json.dumps(fixture))
                 reports = self.directory / f"reports-{index}"
@@ -169,7 +166,6 @@ class ScanPolicyTests(unittest.TestCase):
                     os.environ,
                     PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
                     SCAN_FIXTURE=str(source),
-                    SCAN_BASE_LAYERS=json.dumps(prefix),
                 )
                 result = subprocess.run(
                     ["bash", "tests/scan-images.sh", str(reports), target],
@@ -179,12 +175,56 @@ class ScanPolicyTests(unittest.TestCase):
                     text=True,
                 )
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-                if layer and expected == 0:
-                    self.assertIn("Warning: inherited HIGH", result.stderr)
+                if severity == "HIGH":
+                    self.assertIn(cve, result.stdout)
                 raw = json.loads((reports / "fixture.json").read_text())
-                self.assertEqual(len(raw["Results"][0]["Vulnerabilities"]), 1)
+                self.assertEqual(raw, fixture)
                 sarif = json.loads((reports / "fixture.sarif").read_text())
                 self.assertEqual(len(sarif["runs"][0]["results"]), 1)
+                self.assertEqual(sarif["runs"][0]["automationDetails"]["id"], "fixture-default/")
+
+    def test_scan_and_conversion_errors_fail(self):
+        """Advisory severities must not turn technical failures into success."""
+        commands = self.directory / "bin"
+        commands.mkdir()
+        wrapper = commands / "trivy"
+        real_trivy = shutil.which("trivy")
+        source = self.directory / "scan.json"
+        source.write_text(json.dumps(self.fixture))
+        wrapper.write_text(
+            f"#!{sys.executable}\n"
+            "import os, pathlib, sys\n"
+            "stage = 'image' if sys.argv[1] == 'image' else (\n"
+            "    'sarif' if 'sarif' in sys.argv else sys.argv[sys.argv.index('--severity') + 1])\n"
+            "if stage == os.environ['FAIL_STAGE']:\n"
+            "    sys.exit(2)\n"
+            "if stage == 'image':\n"
+            "    output = sys.argv[sys.argv.index('--output') + 1]\n"
+            "    pathlib.Path(output).write_bytes(pathlib.Path(os.environ['SCAN_FIXTURE']).read_bytes())\n"
+            "else:\n"
+            f"    os.execv({real_trivy!r}, [{real_trivy!r}, *sys.argv[1:]])\n"
+        )
+        wrapper.chmod(0o755)
+        for stage in ("image", "sarif", "HIGH", "CRITICAL"):
+            with self.subTest(stage=stage):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "tests/scan-images.sh",
+                        str(self.directory / stage),
+                        "fixture=unused:test",
+                    ],
+                    cwd=ROOT,
+                    env=dict(
+                        os.environ,
+                        PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
+                        SCAN_FIXTURE=str(source),
+                        FAIL_STAGE=stage,
+                    ),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

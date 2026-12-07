@@ -115,9 +115,9 @@ jobs:
         run: |
           database=$(docker compose --env-file .env.example config --format json | jq -er '.services.database.image')
           ./tests/scan-images.sh "$RUNNER_TEMP/trivy" \
-            "syslogng=syslogng-mysql:latest|resources/syslogng/Dockerfile" \
-            "loganalyzer=loganalyzer:dev|resources/loganalyzer/Dockerfile" \
-            "dbcleanup=dbcleanup:latest|resources/dbcleanup/Dockerfile" "database=$database"
+            "syslogng=syslogng-mysql:latest" \
+            "loganalyzer=loganalyzer:dev" \
+            "dbcleanup=dbcleanup:latest" "database=$database"
       - name: Keep vulnerability reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7

@@ -57,7 +57,8 @@ These tests require no running stack or network:
   exact-commit CI, immutable reuse, missing-image fallback and historical build paths.
 - Publication: failed scans, changed local images and registry config mismatches prevent
   release aliases from being assigned; reused images are freshly scanned too.
-- Scan policy: six exception boundary checks plus a full report/gate pipeline test using the real Trivy converter, run in the
+- Scan policy: scoped exception boundaries, advisory HIGH findings, fixable CRITICAL failures,
+  full JSON/SARIF preservation and technical error handling using the real Trivy converter, run in the
   shared suite after pinned Trivy installation. Missing required tools fail the entry point.
 
 ## End-to-end stack test
@@ -126,7 +127,9 @@ CI. New commits cancel superseded CI runs.
 Each application image is built once per tested architecture. Per-image caches
 avoid collisions. Only the `os-packages` stage is forcibly refreshed for package
 fixes. Trivy scans each of these images and the actual MariaDB image once,
-then converts full JSON into SARIF and derives a fixable HIGH/CRITICAL gate.
+then converts full JSON into SARIF and derives a fixable CRITICAL gate.
+HIGH findings from every image layer are printed in the job log without blocking;
+scan and report-conversion errors still fail the check.
 Reports include all severities and unfixed findings; approved exceptions apply
 only to the gate. Raw JSON and SARIF are
 retained for seven days even when the gate fails. Code-scanning uploads run

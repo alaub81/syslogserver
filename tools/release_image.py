@@ -59,7 +59,6 @@ def scan(entry, reports, execute=run, source=None):
     reports.mkdir(parents=True, exist_ok=True)
     receipt = reports / "checked-images.json"
     receipt.unlink(missing_ok=True)
-    dockerfile = Path(build_paths(source, entry["image"])[1]).resolve() if source else None
     checked = {}
     failures = []
     probes = {
@@ -87,8 +86,6 @@ def scan(entry, reports, execute=run, source=None):
                 *arguments,
             )
             target = f"{entry['image']}-{arch}={image_id}"
-            if dockerfile:
-                target += f"|{dockerfile}"
             execute(
                 "bash",
                 str(ROOT / "tests/scan-images.sh"),

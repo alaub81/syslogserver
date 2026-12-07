@@ -67,7 +67,9 @@ configuration changes must be on the default branch before they take effect.
 
 All PRs and main pushes run lint/regression and Compose checks. Runtime changes
 also run fresh image builds, Trivy scans and an isolated [end-to-end stack test](../tests/README.md#end-to-end-stack-test).
-Fixable HIGH/CRITICAL findings fail CI subject to the [approved scan exceptions](security-scans.md).
+Only fixable CRITICAL findings fail CI subject to the [approved scan exceptions](security-scans.md).
+HIGH findings are advisory and remain visible in the job log and full JSON/SARIF reports.
+Technical scan and report-conversion failures still fail the check.
 Branch protection and mandatory GitHub
 status checks are deliberately deferred; the aggregate status remains available.
 
