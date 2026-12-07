@@ -54,7 +54,8 @@ These tests require no running stack or network:
 - Native installer: version consistency, release URLs, extraction, checksums and executable versions.
 - Release tags: numeric SemVer ordering, invalid tags/counts and safe major/minor/latest aliases.
 - Planning: documentation, single-image inputs, coupled stack dependencies, unknown diffs,
-  exact-commit CI, immutable reuse, missing-image fallback and historical build paths.
+  exact-commit CI, bounded waiting for missing/queued/running CI, terminal/API failures,
+  immutable reuse, missing-image fallback and historical build paths.
 - Publication: failed scans, changed local images and registry config mismatches prevent
   release aliases from being assigned; reused images are freshly scanned too.
 - Scan policy: scoped exception boundaries, advisory HIGH findings, fixable CRITICAL failures,

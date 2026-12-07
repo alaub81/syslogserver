@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from release_plan import build_paths, plan_images, registry_source, require_ci
+from release_plan import build_paths, plan_images, registry_source, require_ci, wait_for_ci
 
 
 class ReleasePlanTests(unittest.TestCase):
@@ -42,6 +42,67 @@ class ReleasePlanTests(unittest.TestCase):
         ):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 require_ci([self.run, dict(self.run, **changed)], self.sha)
+
+    def wait(self, responses, timeout=100, branch="main"):
+        now = [0]
+        sleeps = []
+        fetch = Mock(side_effect=responses)
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            now[0] += seconds
+
+        wait_for_ci(
+            fetch,
+            self.sha,
+            branch=branch,
+            timeout=timeout,
+            interval=30,
+            sleep=sleep,
+            clock=lambda: now[0],
+        )
+        return sleeps
+
+    def test_wait_for_missing_queued_and_running_ci_until_success(self):
+        queued = dict(self.run, status="queued", conclusion=None)
+        running = dict(self.run, status="in_progress", conclusion=None)
+        self.assertEqual(self.wait([[], [queued], [running], [self.run]]), [30, 30, 30])
+
+    def test_completed_ci_decides_immediately(self):
+        self.assertEqual(self.wait([[self.run]], timeout=0), [])
+        for conclusion in ("failure", "cancelled", "timed_out", "skipped", "neutral", None):
+            with (
+                self.subTest(conclusion=conclusion),
+                self.assertRaisesRegex(ValueError, "did not succeed"),
+            ):
+                self.wait([[dict(self.run, conclusion=conclusion)]])
+
+    def test_pending_or_untrusted_ci_times_out(self):
+        for runs in (
+            [],
+            [dict(self.run, head_sha="b" * 40)],
+            [dict(self.run, event="pull_request")],
+            [dict(self.run, head_branch="untrusted")],
+            [dict(self.run, status="queued", conclusion=None)],
+        ):
+            with self.subTest(runs=runs), self.assertRaisesRegex(ValueError, "Timed out"):
+                self.wait([runs] * 4, timeout=60)
+
+    def test_new_attempt_is_waited_for_instead_of_accepting_old_success(self):
+        pending = dict(self.run, run_attempt=2, status="in_progress", conclusion=None)
+        success = dict(pending, status="completed", conclusion="success")
+        self.assertEqual(self.wait([[self.run, pending], [self.run, success]]), [30])
+        with self.assertRaisesRegex(ValueError, "did not succeed"):
+            self.wait([[self.run, dict(success, conclusion="failure")]])
+
+    def test_wait_honors_default_branch_and_remaining_budget(self):
+        pending = dict(self.run, head_branch="trunk", status="in_progress", conclusion=None)
+        success = dict(self.run, head_branch="trunk")
+        self.assertEqual(self.wait([[pending], [success]], branch="trunk", timeout=7), [7])
+
+    def test_ci_wait_api_errors_propagate_without_retry(self):
+        with self.assertRaises(OSError):
+            self.wait([OSError("offline")])
 
     def plan(self, files, inspect=None, refresh=False, previous="v1.9.0"):
         return plan_images(

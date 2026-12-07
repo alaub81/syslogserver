@@ -27,7 +27,8 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Allow the 45-minute CI wait budget plus planning and runner setup.
+    timeout-minutes: 55
     permissions:
       contents: read
       actions: read
@@ -47,11 +48,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Verify exact-commit CI and plan builds or reuse
+      - name: Wait for exact-commit CI and plan builds or reuse
         id: plan
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
           REBUILD_COUNT: ${{ inputs.num_tags || 1 }}
+          CI_WAIT_MINUTES: '45'
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/release_plan.py
