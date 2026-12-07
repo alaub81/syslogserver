@@ -16,7 +16,7 @@ FROM os-packages
 
 ARG TARGETARCH
 RUN curl -fsSLo /usr/local/bin/supercronic \
-  "https://github.com/aptible/supercronic/releases/download/v0.2.51/supercronic-linux-${TARGETARCH}" \
+  "https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-${TARGETARCH}" \
   && chmod +x /usr/local/bin/supercronic
 
 WORKDIR /app
