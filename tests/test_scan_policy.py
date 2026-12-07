@@ -166,6 +166,7 @@ class ScanPolicyTests(unittest.TestCase):
                     os.environ,
                     PATH=f"{commands}{os.pathsep}{os.environ['PATH']}",
                     SCAN_FIXTURE=str(source),
+                    SCAN_CATEGORY="regression",
                 )
                 result = subprocess.run(
                     ["bash", "tests/scan-images.sh", str(reports), target],
@@ -181,7 +182,7 @@ class ScanPolicyTests(unittest.TestCase):
                 self.assertEqual(raw, fixture)
                 sarif = json.loads((reports / "fixture.sarif").read_text())
                 self.assertEqual(len(sarif["runs"][0]["results"]), 1)
-                self.assertEqual(sarif["runs"][0]["automationDetails"]["id"], "fixture-default/")
+                self.assertEqual(sarif["runs"][0]["automationDetails"]["id"], "fixture-regression/")
 
     def test_scan_and_conversion_errors_fail(self):
         """Advisory severities must not turn technical failures into success."""
