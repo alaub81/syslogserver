@@ -30,13 +30,13 @@
     "versionFlag": "--version",
     "assets": {
       "linux-x86_64": {
-        "version": "v2.15.1",
-        "sha256": "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507",
+        "version": "v2.16.1",
+        "sha256": "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244",
         "filenameTemplate": "hadolint-linux-x86_64"
       },
       "linux-arm64": {
-        "version": "v2.15.1",
-        "sha256": "f6198ef8090f404dbb771abfee086eb8c48ac177f30da7fd3510aca35b344b5d",
+        "version": "v2.16.1",
+        "sha256": "1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e",
         "filenameTemplate": "hadolint-linux-arm64"
       }
     }
