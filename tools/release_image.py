@@ -45,8 +45,6 @@ def prepare(entry, source):
     context, dockerfile = build_paths(source, entry["image"])
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         output.write(f"context={context}\ndockerfile={dockerfile}\n")
-        modern = re.search(r"(?im)^FROM .* AS os-packages$", Path(dockerfile).read_text())
-        output.write(f"full_refresh={str(not bool(modern)).lower()}\n")
     if entry["mode"] == "reuse":
         for arch in ARCHES:
             run("docker", "pull", "--platform", f"linux/{arch}", entry["source"])

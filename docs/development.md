@@ -39,8 +39,15 @@ updates remain manually reviewed. The Dependency Dashboard tracks pending update
 
 The three application Dockerfiles refresh package lists and upgrade installed
 Debian packages before installing their dependencies. Their official base images
-already enable the matching Debian security repository. CI and release builds
-re-run the `os-packages` stage with `no-cache-filters`; local fresh builds can use
+already enable the matching Debian security repository. CI builds re-run the
+`os-packages` stage with `no-cache-filters`. Release builds always use `pull: true`
+and `no-cache: true` for both architectures, including historical Dockerfiles.
+They neither import nor export build caches: refreshing only `os-packages` allowed
+a later cached stage to restore stale package contents during the January 2027
+LogAnalyzer refresh. Full rebuilds take longer, but ensure each package upgrade
+is carried through to the final image. Unchanged images selected for reuse still
+use their immutable registry digest and pass the same scans before publication.
+Local fresh builds can use
 `docker compose -f compose.dev.yml --env-file .env build --pull --no-cache`.
 This picks up available package fixes even before a base image is republished.
 Rebuilding an older release tag still uses that tag's Dockerfiles.

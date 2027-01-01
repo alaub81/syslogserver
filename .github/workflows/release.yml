@@ -109,10 +109,8 @@ jobs:
           load: true
           platforms: linux/amd64
           tags: release-${{ matrix.image }}:amd64
-          no-cache: ${{ steps.paths.outputs.full_refresh == 'true' }}
-          no-cache-filters: os-packages
-          cache-from: type=gha,scope=release-${{ matrix.image }}-amd64
-          cache-to: type=gha,mode=max,scope=release-${{ matrix.image }}-amd64
+          # Refresh every layer, including stages after package installation.
+          no-cache: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ matrix.sha }}
@@ -127,10 +125,8 @@ jobs:
           load: true
           platforms: linux/arm64
           tags: release-${{ matrix.image }}:arm64
-          no-cache: ${{ steps.paths.outputs.full_refresh == 'true' }}
-          no-cache-filters: os-packages
-          cache-from: type=gha,scope=release-${{ matrix.image }}-arm64
-          cache-to: type=gha,mode=max,scope=release-${{ matrix.image }}-arm64
+          # Refresh every layer, including stages after package installation.
+          no-cache: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ matrix.sha }}
