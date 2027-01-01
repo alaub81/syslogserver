@@ -83,15 +83,10 @@ jobs:
           files: ${{ runner.temp }}/build.yml
           load: true
           pull: true
+          # Refresh every layer so later stages cannot restore stale packages.
+          no-cache: true
           set: |
             *.platform=linux/${{ matrix.arch }}
-            *.no-cache-filter=os-packages
-            syslogng.cache-from=type=gha,scope=syslogng-${{ matrix.arch }}
-            syslogng.cache-to=type=gha,mode=max,scope=syslogng-${{ matrix.arch }}
-            loganalyzer.cache-from=type=gha,scope=loganalyzer-${{ matrix.arch }}
-            loganalyzer.cache-to=type=gha,mode=max,scope=loganalyzer-${{ matrix.arch }}
-            dbcleanup.cache-from=type=gha,scope=dbcleanup-${{ matrix.arch }}
-            dbcleanup.cache-to=type=gha,mode=max,scope=dbcleanup-${{ matrix.arch }}
       - name: Test the freshly built images
         run: ./tests/e2e-check.sh --skip-build
       - name: Install Trivy

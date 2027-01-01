@@ -125,9 +125,10 @@ QEMU overhead in CI. Documentation-only changes skip image work; `CI required`
 still verifies the applicable results. A failed change-detection command fails
 CI. New commits cancel superseded CI runs.
 
-Each application image is built once per tested architecture. Per-image caches
-avoid collisions. Only the `os-packages` stage is forcibly refreshed for package
-fixes. Trivy scans each of these images and the actual MariaDB image once,
+Each application image is built once per tested architecture with fresh base
+images and `no-cache: true`. All stages are rebuilt without importing or exporting
+build caches so package fixes reach the final image. Trivy scans each of these
+images and the actual MariaDB image once,
 then converts full JSON into SARIF and derives a fixable CRITICAL gate.
 HIGH findings from every image layer are printed in the job log without blocking;
 scan and report-conversion errors still fail the check.

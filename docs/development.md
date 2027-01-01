@@ -39,9 +39,9 @@ updates remain manually reviewed. The Dependency Dashboard tracks pending update
 
 The three application Dockerfiles refresh package lists and upgrade installed
 Debian packages before installing their dependencies. Their official base images
-already enable the matching Debian security repository. CI builds re-run the
-`os-packages` stage with `no-cache-filters`. Release builds always use `pull: true`
-and `no-cache: true` for both architectures, including historical Dockerfiles.
+already enable the matching Debian security repository. CI and release builds
+always use `pull: true` and `no-cache: true` for both architectures. Release builds
+also apply this policy to historical Dockerfiles.
 They neither import nor export build caches: refreshing only `os-packages` allowed
 a later cached stage to restore stale package contents during the January 2027
 LogAnalyzer refresh. Full rebuilds take longer, but ensure each package upgrade
@@ -96,7 +96,8 @@ A changed application is recorded individually, but the shared database/schema
 requires current versions of all three images for E2E. These images are built
 once per architecture and reused by E2E and scanning. Both amd64 and arm64 use
 native CI runners, including pull requests; matrices do not cancel other evidence
-on the first failure. Per-image/per-architecture caches remain isolated.
+on the first failure. All image layers are rebuilt without importing or exporting
+build caches.
 
 ## Releases and scheduled refreshes
 
